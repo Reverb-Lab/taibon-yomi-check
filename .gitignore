@@ -1,0 +1,34 @@
+# taibon-yomi-check .gitignore
+# 実台本・実録音・重い一時ビルド成果物・外部音声モデルを Git 管理から除外する
+
+# 非公開の実台本・実録音（検証後削除・絶対にコミットしない）
+_private/
+!_private/.gitkeep
+
+# Rust / Cargo ビルド成果物
+target/
+crates/*/Cargo.lock
+
+# 重複 Wasm 検証用ビルド成果物（本番配信は web/pkg/ のみ追跡）
+artifacts/s0-2_wasm/
+
+# 外部TTSモデル・展開一時キャッシュ・ブラインド試聴WAV・ベンチマーク隔離データ（非同梱）
+artifacts/models_cache/
+artifacts/tmp/
+artifacts/s0-1_blind_test/
+artifacts/s0-6_audio_reproducibility/
+artifacts/benchmarks_cache/
+
+# OS・エディタ生成ファイル
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# 環境変数・秘密情報
+.env
+.env.*
+*.pem
+*.key

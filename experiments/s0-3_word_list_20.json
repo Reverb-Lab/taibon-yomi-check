@@ -1,0 +1,202 @@
+[
+  {
+    "id": "01",
+    "surface": "端が",
+    "reading_hiragana": "はしが",
+    "word_moras": 2,
+    "total_moras_with_ga": 3,
+    "expected_nucleus": 0,
+    "category": "heiban",
+    "contrast_note": "「はしが」三つ巴ミニマルペア（端が[0] vs 箸が[1] vs 橋が[2]）。助詞「が」まで高く平らに続く平板型。"
+  },
+  {
+    "id": "02",
+    "surface": "飴が",
+    "reading_hiragana": "あめが",
+    "word_moras": 2,
+    "total_moras_with_ga": 3,
+    "expected_nucleus": 0,
+    "category": "heiban",
+    "contrast_note": "「あめが」ペア（飴が[0] vs 雨が[1]）。語頭母音開始・有声鼻音のみで無声子音ギャップを含まない平板基準語。"
+  },
+  {
+    "id": "03",
+    "surface": "桜が",
+    "reading_hiragana": "さくらが",
+    "word_moras": 3,
+    "total_moras_with_ga": 4,
+    "expected_nucleus": 0,
+    "category": "heiban",
+    "contrast_note": "3拍平板型。無声摩擦音/s/・無声破裂音/k/を含み、自然下降（ダウンドリフト）を尾高と誤認しないかの検証語。"
+  },
+  {
+    "id": "04",
+    "surface": "鼻が",
+    "reading_hiragana": "はなが",
+    "word_moras": 2,
+    "total_moras_with_ga": 3,
+    "expected_nucleus": 0,
+    "category": "heiban",
+    "contrast_note": "「はなが」ミニマルペア（鼻が[0] vs 花が[2]）。単独発音では同形となり、助詞「が」の高さでのみ尾高と分離される。"
+  },
+  {
+    "id": "05",
+    "surface": "車が",
+    "reading_hiragana": "くるまが",
+    "word_moras": 3,
+    "total_moras_with_ga": 4,
+    "expected_nucleus": 0,
+    "category": "heiban",
+    "contrast_note": "3拍平板型。語頭無声子音/k/から連続有声音（る・ま・が）へ続くため、緩やかな自然下降耐性を確認する。"
+  },
+  {
+    "id": "06",
+    "surface": "仕事が",
+    "reading_hiragana": "しごとが",
+    "word_moras": 3,
+    "total_moras_with_ga": 4,
+    "expected_nucleus": 0,
+    "category": "heiban",
+    "contrast_note": "3拍平板型。語頭/sh/および第3拍/t/の無声子音区間を跨いで助詞「が」まで高さを維持する平板検証語。"
+  },
+  {
+    "id": "07",
+    "surface": "橋が",
+    "reading_hiragana": "はしが",
+    "word_moras": 2,
+    "total_moras_with_ga": 3,
+    "expected_nucleus": 2,
+    "category": "odaka",
+    "contrast_note": "「はしが」三つ巴ミニマルペア（橋が[2] vs 端が[0] vs 箸が[1]）。第2拍「し」から助詞「が」へ急落する2拍尾高型。"
+  },
+  {
+    "id": "08",
+    "surface": "花が",
+    "reading_hiragana": "はなが",
+    "word_moras": 2,
+    "total_moras_with_ga": 3,
+    "expected_nucleus": 2,
+    "category": "odaka",
+    "contrast_note": "「はなが」ミニマルペア（花が[2] vs 鼻が[0]）。有声連続「な→が」境界での急峻なピッチ下降（核=2）を確認する。"
+  },
+  {
+    "id": "09",
+    "surface": "山が",
+    "reading_hiragana": "やまが",
+    "word_moras": 2,
+    "total_moras_with_ga": 3,
+    "expected_nucleus": 2,
+    "category": "odaka",
+    "contrast_note": "全拍有声音（や・ま・が）の2拍尾高型。無声子音の干渉なしに純粋な「語末→助詞」落差を測る基準語。"
+  },
+  {
+    "id": "10",
+    "surface": "男が",
+    "reading_hiragana": "おとこが",
+    "word_moras": 3,
+    "total_moras_with_ga": 4,
+    "expected_nucleus": 3,
+    "category": "odaka",
+    "contrast_note": "3拍尾高型。無声破裂音/t/・/k/を挟みつつ第3拍「こ」まで高く、助詞「が」で急落するパターン。"
+  },
+  {
+    "id": "11",
+    "surface": "妹が",
+    "reading_hiragana": "いもうとが",
+    "word_moras": 4,
+    "total_moras_with_ga": 5,
+    "expected_nucleus": 4,
+    "category": "odaka",
+    "contrast_note": "4拍尾高型。長音「も・う」を含む連続母音区間の等時拍分割と、第4拍「と」から助詞「が」への下降を検証する。"
+  },
+  {
+    "id": "12",
+    "surface": "光が",
+    "reading_hiragana": "ひかりが",
+    "word_moras": 3,
+    "total_moras_with_ga": 4,
+    "expected_nucleus": 3,
+    "category": "odaka",
+    "contrast_note": "3拍尾高型。無声化しやすい語頭「ひ」および第2拍/k/を含み、第3拍「り」から助詞「が」への急落を検証する。"
+  },
+  {
+    "id": "13",
+    "surface": "箸が",
+    "reading_hiragana": "はしが",
+    "word_moras": 2,
+    "total_moras_with_ga": 3,
+    "expected_nucleus": 1,
+    "category": "atamadaka",
+    "contrast_note": "「はしが」三つ巴ミニマルペア（箸が[1] vs 端が[0] vs 橋が[2]）。第1拍「は」から第2拍「し」へ直ちに急落する頭高型。"
+  },
+  {
+    "id": "14",
+    "surface": "雨が",
+    "reading_hiragana": "あめが",
+    "word_moras": 2,
+    "total_moras_with_ga": 3,
+    "expected_nucleus": 1,
+    "category": "atamadaka",
+    "contrast_note": "「あめが」ペア（雨が[1] vs 飴が[0]）。全有声音で第1拍「あ」にピークを持ち第2拍「め」へ落ちる頭高基準語。"
+  },
+  {
+    "id": "15",
+    "surface": "命が",
+    "reading_hiragana": "いのちが",
+    "word_moras": 3,
+    "total_moras_with_ga": 4,
+    "expected_nucleus": 1,
+    "category": "atamadaka",
+    "contrast_note": "3拍頭高型。第1拍「い」から第2拍「の」へ急落し、破擦音「ち」と助詞「が」が低く推移する。"
+  },
+  {
+    "id": "16",
+    "surface": "カラスが",
+    "reading_hiragana": "からすが",
+    "word_moras": 3,
+    "total_moras_with_ga": 4,
+    "expected_nucleus": 1,
+    "category": "atamadaka",
+    "contrast_note": "3拍頭高型。語頭/k/の破裂直後にピークを取り、第2拍「ら」で急落、第3拍/s/の無声摩擦音を跨ぐ。"
+  },
+  {
+    "id": "17",
+    "surface": "心が",
+    "reading_hiragana": "こころが",
+    "word_moras": 3,
+    "total_moras_with_ga": 4,
+    "expected_nucleus": 2,
+    "category": "nakadaka",
+    "contrast_note": "3拍中高型（核=2）。無声破裂音/k/が2拍連続したあと第2拍「こ」から第3拍「ろ」へ急落する。"
+  },
+  {
+    "id": "18",
+    "surface": "卵が",
+    "reading_hiragana": "たまごが",
+    "word_moras": 3,
+    "total_moras_with_ga": 4,
+    "expected_nucleus": 2,
+    "category": "nakadaka",
+    "contrast_note": "3拍中高型（核=2）。「た(低)→ま(高)→ご(低)→が(低)」の典型的な山型F0曲線を形成する基準語。"
+  },
+  {
+    "id": "19",
+    "surface": "お菓子が",
+    "reading_hiragana": "おかしが",
+    "word_moras": 3,
+    "total_moras_with_ga": 4,
+    "expected_nucleus": 2,
+    "category": "nakadaka",
+    "contrast_note": "3拍中高型（核=2）。核直後の第3拍「し」が無声摩擦音/sh/を伴う環境でも核=2（尾高=3ではない）と分離する検証語。"
+  },
+  {
+    "id": "20",
+    "surface": "湖が",
+    "reading_hiragana": "みずうみが",
+    "word_moras": 4,
+    "total_moras_with_ga": 5,
+    "expected_nucleus": 3,
+    "category": "nakadaka",
+    "contrast_note": "4拍中高型（核=3）。長音「ず・う」の高プラトーから第4拍「み」へ急落し、助詞「が」まで低く続く検証語。"
+  }
+]

@@ -1,0 +1,141 @@
+/* design-tokens.css — ライト（Iridescent Liquid Glass）とダーク（Obsidian Micro-Glass）の配色・質感トークン定義 */
+/* 全体の見た目を司る絵の具パレットとして機能し、テーマ切替時に色を一括で切り替えます */
+
+:root {
+  /* ── タイポグラフィ（OS 標準の日本語ゴシック体を使い、外部フォント通信をゼロにする） ── */
+  --font-sans: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "BIZ UDPGothic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* ── 共通サイズ・丸み ── */
+  --radius-window: 28px;
+  --radius-card: 20px;
+  --radius-pill: 9999px;
+  --radius-control: 14px;
+
+  /* ── アニメーション曲線（バネのように心地よく止まる動き） ── */
+  --ease-spring: cubic-bezier(0.22, 1.28, 0.36, 1);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* ── ステータス＆要確認3種カラー（赤＝固有名詞・未知語／黄＝難読・複数読み／青＝アクセント迷い／緑＝確認済） ── */
+  --signal-ok: #10b981;
+  --signal-ok-bg: rgba(16, 185, 129, 0.14);
+  --signal-ok-border: rgba(16, 185, 129, 0.38);
+
+  --signal-warn: #d97706;
+  --signal-warn-bg: rgba(245, 158, 11, 0.16);
+  --signal-warn-border: rgba(245, 158, 11, 0.45);
+
+  --signal-danger: #dc2626;
+  --signal-danger-bg: rgba(239, 68, 68, 0.14);
+  --signal-danger-border: rgba(239, 68, 68, 0.42);
+
+  --signal-info: #2563eb;
+  --signal-info-bg: rgba(59, 130, 246, 0.14);
+  --signal-info-border: rgba(59, 130, 246, 0.42);
+
+  /* ── ライトモード既定（Iridescent Liquid Glass：白みがかった半透明ガラス＋淡い虹色グラデーション） ── */
+  --bg-canvas: #eef2fb;
+  --bg-gradient: radial-gradient(circle at 14% 18%, rgba(196, 214, 255, 0.85) 0%, transparent 45%),
+                 radial-gradient(circle at 82% 24%, rgba(216, 212, 255, 0.78) 0%, transparent 46%),
+                 radial-gradient(circle at 52% 84%, rgba(196, 244, 232, 0.72) 0%, transparent 50%),
+                 linear-gradient(145deg, #f6f8fe 0%, #e7ecf9 48%, #e4effb 100%);
+  --bg-grid-color: rgba(110, 134, 190, 0.08);
+
+  --glass-window: rgba(255, 255, 255, 0.62);
+  --glass-surface: rgba(255, 255, 255, 0.72);
+  --glass-surface-strong: rgba(255, 255, 255, 0.90);
+  --glass-elevated: rgba(255, 255, 255, 0.84);
+  --glass-pill: rgba(255, 255, 255, 0.78);
+  --glass-inset: rgba(233, 240, 253, 0.68);
+
+  --border-glass: rgba(255, 255, 255, 0.90);
+  --border-subtle: rgba(148, 163, 184, 0.28);
+  --border-selection: rgba(59, 130, 246, 0.68);
+
+  --highlight-specular: inset 0 1px 0 rgba(255, 255, 255, 0.96),
+                        inset 0 -1px 0 rgba(195, 209, 241, 0.45);
+  --shadow-window: 0 28px 72px rgba(72, 92, 145, 0.16), 0 8px 24px rgba(100, 120, 180, 0.09);
+  --shadow-card: 0 12px 32px rgba(82, 102, 152, 0.11), 0 2px 8px rgba(82, 102, 152, 0.05);
+  --shadow-float: 0 16px 36px rgba(67, 89, 148, 0.18);
+
+  --text-primary: #101828;
+  --text-secondary: #344054;
+  --text-muted: #596579;
+
+  --accent-blue: #2563eb;
+  --accent-blue-soft: rgba(59, 130, 246, 0.14);
+  --accent-mint: #10b981;
+  --accent-mint-deep: #059669;
+  --accent-gradient: linear-gradient(135deg, #3b82f6 0%, #2563eb 42%, #059669 100%);
+  --iridescent-border: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(191, 219, 254, 0.72), rgba(221, 214, 254, 0.78), rgba(167, 243, 208, 0.74));
+
+  --track-bg: rgba(148, 163, 184, 0.25);
+  --input-bg: rgba(255, 255, 255, 0.94);
+  --input-border: rgba(148, 163, 184, 0.48);
+  --modal-backdrop: rgba(16, 24, 40, 0.42);
+  --pitch-high-bar: #2563eb;
+  --pitch-low-bar: rgba(100, 116, 139, 0.45);
+  --pitch-drop-color: #dc2626;
+}
+
+/* ── ダークモード（Obsidian Micro-Glass：黒曜石のような深い暗背景＋微光ガラス） ── */
+[data-theme="dark"] {
+  --bg-canvas: #09090b;
+  --bg-gradient: radial-gradient(circle at 20% 10%, rgba(52, 211, 153, 0.09) 0%, transparent 40%),
+                 radial-gradient(circle at 82% 20%, rgba(96, 165, 250, 0.10) 0%, transparent 42%),
+                 linear-gradient(180deg, #09090b 0%, #0d0d12 100%);
+  --bg-grid-color: rgba(255, 255, 255, 0.035);
+
+  --glass-window: rgba(17, 17, 20, 0.88);
+  --glass-surface: rgba(24, 24, 29, 0.88);
+  --glass-surface-strong: rgba(31, 31, 38, 0.96);
+  --glass-elevated: rgba(34, 34, 42, 0.95);
+  --glass-pill: rgba(39, 39, 46, 0.90);
+  --glass-inset: rgba(255, 255, 255, 0.05);
+
+  --border-glass: rgba(255, 255, 255, 0.12);
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-selection: rgba(96, 165, 250, 0.78);
+
+  --highlight-specular: inset 0 1px 0 rgba(255, 255, 255, 0.11),
+                        inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+  --shadow-window: 0 32px 84px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.55);
+  --shadow-float: 0 20px 44px rgba(0, 0, 0, 0.68);
+
+  --text-primary: #fafafa;
+  --text-secondary: #d4d4d8;
+  --text-muted: #a1a1aa;
+
+  --accent-blue: #60a5fa;
+  --accent-blue-soft: rgba(96, 165, 250, 0.20);
+  --accent-mint: #34d399;
+  --accent-mint-deep: #10b981;
+  --accent-gradient: linear-gradient(135deg, #3b82f6 0%, #10b981 100%);
+  --iridescent-border: linear-gradient(135deg, rgba(255, 255, 255, 0.18), rgba(96, 165, 250, 0.24), rgba(52, 211, 153, 0.2));
+
+  --track-bg: rgba(255, 255, 255, 0.14);
+  --input-bg: rgba(24, 24, 30, 0.94);
+  --input-border: rgba(255, 255, 255, 0.18);
+  --modal-backdrop: rgba(0, 0, 0, 0.68);
+
+  --signal-ok: #34d399;
+  --signal-ok-bg: rgba(52, 211, 153, 0.16);
+  --signal-ok-border: rgba(52, 211, 153, 0.42);
+
+  --signal-warn: #fbbf24;
+  --signal-warn-bg: rgba(251, 191, 36, 0.16);
+  --signal-warn-border: rgba(251, 191, 36, 0.44);
+
+  --signal-danger: #f87171;
+  --signal-danger-bg: rgba(248, 113, 113, 0.17);
+  --signal-danger-border: rgba(248, 113, 113, 0.46);
+
+  --signal-info: #60a5fa;
+  --signal-info-bg: rgba(96, 165, 250, 0.18);
+  --signal-info-border: rgba(96, 165, 250, 0.46);
+
+  --pitch-high-bar: #60a5fa;
+  --pitch-low-bar: rgba(161, 161, 170, 0.45);
+  --pitch-drop-color: #f87171;
+}

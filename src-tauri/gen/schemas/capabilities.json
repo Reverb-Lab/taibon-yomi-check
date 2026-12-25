@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"メインウィンドウの最小権限（TauriコアIPCのみ。外部通信・テレメトリ・自動更新なし）","local":true,"windows":["main"],"permissions":["core:default"]}}

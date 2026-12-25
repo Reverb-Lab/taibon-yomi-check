@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<!-- index.html — 台本読みチェック（taibon-yomi-check）Phase 1 Web 版 OSS のメイン画面 -->
+<!-- 外部送信・CDN・アクセス解析を一切排除し、WebAssembly（ブラウザ内高速実行）で完結します -->
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- 厳格な CSP（_headers と同一ポリシー。ローカル TTS 2ポートのみ許可・外部通信完全遮断） -->
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' http://127.0.0.1:50080 http://127.0.0.1:50021; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';"
+  >
+  <title>台本読みチェック | 耳で聞く→タップ→直す（完全ローカル）</title>
+  <link rel="stylesheet" href="./css/design-tokens.css">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ヘッダ：タイトル・プライバシー明示・Wasm状態・タブ切替・ライト/ダーク切替 -->
+    <header class="top-header">
+      <div class="header-main">
+        <div class="brand-block">
+          <h1 class="brand-title">
+            <span>台本読みチェック</span>
+            <span id="app-mode-pill" class="pill">Phase 1 OSS</span>
+          </h1>
+          <p class="brand-sub">耳で聞く → タップ → 直す。収録前の読み・アクセント確認を、専門記法ゼロで。</p>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btn-theme-toggle" class="btn btn-sm" aria-label="テーマ切替">🌙 ダークへ切替</button>
+        </div>
+      </div>
+
+      <div class="status-pills">
+        <span class="pill pill-privacy">🔒 外部送信ゼロ・完全ローカル動作</span>
+        <span id="wasm-status-pill" class="pill pill-engine">⏳ Wasm 解析エンジン読込中...</span>
+        <span id="bridge-status-pill" class="pill">🔊 再生: ブラウザ内蔵（Web Speech）</span>
+        <span id="storage-mode-pill" class="pill">台本本文の自動保存なし（永続辞書は Phase 2 予定）</span>
+      </div>
+
+      <nav class="tab-bar" aria-label="画面切替">
+        <button type="button" id="tab-script-btn" class="tab-btn is-active" aria-selected="true">📄 台本チェック</button>
+        <button type="button" id="tab-recorder-btn" class="tab-btn" aria-selected="false">🎙 20語録音補助（開発・検証用）</button>
+      </nav>
+    </header>
+
+    <!-- メインタブ1：台本チェック（テキスト貼付・横書きPDF抽出・解析・再生・タップ修正・要確認一覧コピー） -->
+    <main id="panel-script">
+      <!-- Phase 2 Tauri デスクトップ版専用：4階層辞書コンテキストバー（Web 単体時は非表示） -->
+      <section id="desktop-dict-bar" class="glass-card is-hidden" aria-labelledby="desktop-dict-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="desktop-dict-heading" class="section-title">🗂 4階層ローカル辞書（案件 ＞ クライアント ＞ 共通 ＞ ベース）</h2>
+            <p class="helper-text">固有名詞は既定で案件／クライアント単位に隔離され、NDA 案件終了時は1クリックで一括破棄できます（パーミッション 0600・外部送信ゼロ）。</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="btn-open-dict-drawer" class="btn btn-sm">📚 登録語一覧 (<span id="desktop-dict-count">0</span>)</button>
+            <button type="button" id="btn-purge-project" class="btn btn-danger btn-sm">🗑 案件辞書を一括破棄（NDA用）</button>
+          </div>
+        </div>
+
+        <div class="desktop-context-grid">
+          <div class="context-control">
+            <label for="client-select" class="field-label">クライアント</label>
+            <div class="context-inline">
+              <select id="client-select" class="select-input"></select>
+              <button type="button" id="btn-add-client" class="btn btn-sm">＋ 新規</button>
+            </div>
+          </div>
+
+          <div class="context-control">
+            <label for="project-select" class="field-label">案件</label>
+            <div class="context-inline">
+              <select id="project-select" class="select-input"></select>
+              <button type="button" id="btn-add-project" class="btn btn-sm">＋ 新規</button>
+            </div>
+          </div>
+
+          <div class="context-control">
+            <label for="desktop-tts-engine-select" class="field-label">デスクトップ内蔵 TTS（自動フォールバック）</label>
+            <select id="desktop-tts-engine-select" class="select-input">
+              <option value="auto">自動（VOICEVOX → Core 0.65x → Irodori → piper 1.55）</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="context-create-row" class="context-create-row is-hidden">
+          <input id="context-create-input" type="text" class="text-input" placeholder="名前を入力（例: 架空案件A）">
+          <button type="button" id="btn-context-create-save" class="btn btn-primary btn-sm">作成</button>
+          <button type="button" id="btn-context-create-cancel" class="btn btn-sm">キャンセル</button>
+        </div>
+        <p id="desktop-dict-feedback" class="helper-text" aria-live="polite"></p>
+      </section>
+
+      <section class="glass-card" aria-labelledby="input-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="input-heading" class="section-title">1. 台本を入れる（テキスト貼付 ／ 横書きデータ PDF）</h2>
+            <p class="helper-text">入力テキストと PDF はブラウザ内のメモリだけで処理され、外部サーバーへ一切送信されません（<code>漢字《よみ》</code> ルビ・<code>話者名：</code> 分離対応）。</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="btn-sample-demo" class="btn btn-accent-soft btn-sm">✨ サンプル台本で3秒体験</button>
+            <button type="button" id="btn-longtail-demo" class="btn btn-sm">🔥 難読・同形異音テスト台本</button>
+          </div>
+        </div>
+
+        <div class="input-layout">
+          <div class="input-box">
+            <label for="script-input" class="field-label">台本テキスト（そのまま貼り付け）</label>
+            <textarea
+              id="script-input"
+              class="script-textarea"
+              placeholder="ここに台本テキストを貼り付けるか、「サンプル台本で3秒体験」を押してください。"
+            ></textarea>
+          </div>
+
+          <div id="pdf-dropzone" class="pdf-dropzone">
+            <p class="pdf-drop-title">📎 横書きデータ PDF をここにドロップ</p>
+            <p class="pdf-drop-note">縦書き PDF やスキャン画像 PDF は自動検知して警告します（OCR 非対応）</p>
+            <label for="pdf-file-input" class="pdf-file-label">PDF ファイルを選択</label>
+            <input id="pdf-file-input" type="file" accept=".pdf,application/pdf" class="is-hidden">
+            <label id="vertical-pdf-toggle-wrap" class="checkbox-row vertical-toggle is-hidden">
+              <input id="vertical-pdf-toggle" type="checkbox">
+              <span>縦書き PDF 列順復元（Stage 2B・右→左）を有効化</span>
+            </label>
+            <p id="pdf-status-text" class="pdf-status-text">未選択（ローカル抽出のみ）</p>
+          </div>
+        </div>
+
+        <!-- PDF 縦書き・細切れ・画像専用・破損時の警告バナー -->
+        <div id="pdf-warning-banner" class="warning-banner is-hidden" role="alert">
+          <div class="warning-banner-body">
+            <p id="pdf-warning-title" class="warning-banner-title">PDF 抽出の注意</p>
+            <p id="pdf-warning-message" class="warning-banner-text"></p>
+          </div>
+          <button type="button" id="btn-focus-paste" class="btn btn-sm btn-danger">手動貼付エリアへ移動</button>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" id="btn-analyze" class="btn btn-primary">🔍 読み・アクセントを解析する</button>
+          <button type="button" id="btn-clear-input" class="btn">クリア</button>
+          <span id="analyze-timing-label" class="helper-text"></span>
+        </div>
+      </section>
+
+      <!-- 再生＆フィルタ＆結果セクション -->
+      <section class="glass-card" aria-labelledby="result-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="result-heading" class="section-title">2. 耳で聞く → 気になる語をタップして直す</h2>
+            <p class="helper-text">🔴 固有名詞・未知語は推測せず最初から要確認へ切り分けます。どの語句でもタップして読みと高低を直せます。</p>
+          </div>
+        </div>
+
+        <!-- 最初から搭載する Web Speech API 再生コントロールバー -->
+        <div class="playback-bar" aria-label="音声読み上げコントロール">
+          <div class="playback-controls">
+            <button type="button" id="btn-play-all" class="btn btn-primary btn-sm">▶ 全体連続再生</button>
+            <button type="button" id="btn-stop-speech" class="btn btn-danger btn-sm">■ 停止</button>
+          </div>
+
+          <div class="playback-select-wrap">
+            <label for="voice-select" class="field-label">音声:</label>
+            <select id="voice-select" class="select-input" aria-label="読み上げ音声"></select>
+          </div>
+
+          <div class="playback-rate-wrap">
+            <label for="speech-rate">速度 <span id="speech-rate-value">0.65</span>x</label>
+            <input id="speech-rate" type="range" min="0.55" max="1.30" step="0.05" value="0.65">
+          </div>
+
+          <div class="rate-presets" role="group" aria-label="再生速度プリセット">
+            <button type="button" class="rate-preset-btn is-active" data-rate-preset="0.65">🔍 アクセント精査 0.65x</button>
+            <button type="button" class="rate-preset-btn" data-rate-preset="0.75">ゆっくり 0.75x</button>
+            <button type="button" class="rate-preset-btn" data-rate-preset="1.00">▶ 通し標準 1.00x</button>
+          </div>
+        </div>
+
+        <div class="audit-pause-row">
+          <label class="checkbox-row audit-pause-label">
+            <input id="accent-audit-pause-toggle" type="checkbox" checked>
+            <span>句ごとに短い間（ま）を入れてアクセントを際立たせる</span>
+          </label>
+          <label class="checkbox-row audit-pause-label">
+            <input id="two-pass-mode-toggle" type="checkbox" checked>
+            <span>🔁 2回読み（1回目: 単語ごと0.65x → 2回目: 一文つなぎ1.00x）</span>
+          </label>
+        </div>
+
+        <div class="playback-meta">
+          <span id="speech-latency-badge" class="pill">応答遅延: - ms</span>
+          <span id="speech-state-label">待機中</span>
+          <span id="speech-kana-preview" class="kana-preview-pill">再生かな: （まだ再生していません）</span>
+        </div>
+
+        <!-- 要確認3種フィルタ＆要確認一覧コピー -->
+        <div class="toolbar-row">
+          <div class="filter-group" role="group" aria-label="表示フィルタ">
+            <button type="button" class="filter-chip is-active" data-filter="all">すべて (<span id="count-all">0</span>)</button>
+            <button type="button" class="filter-chip" data-filter="review">要確認のみ (<span id="count-review">0</span>)</button>
+            <button type="button" class="filter-chip" data-filter="proper_noun_or_unknown">🔴 固有名詞・未知語 (<span id="count-proper">0</span>)</button>
+            <button type="button" class="filter-chip" data-filter="multiple_or_rare_reading">🟡 難読・複数読み (<span id="count-reading">0</span>)</button>
+            <button type="button" class="filter-chip" data-filter="confusable_accent">🔵 アクセント迷い (<span id="count-accent">0</span>)</button>
+          </div>
+
+          <div class="header-actions">
+            <button type="button" id="btn-copy-review" class="btn btn-ok btn-sm">📋 要確認一覧コピー</button>
+            <span id="copy-feedback" class="copy-feedback" aria-live="polite"></span>
+          </div>
+        </div>
+
+        <div id="sentences-container" class="sentences-list">
+          <p class="empty-state">台本を貼り付けて「解析する」を押すか、「サンプル台本で3秒体験」をお試しください。</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- メインタブ2：S0-3 助詞付き20語録音ローカル補助（開発・検証用） -->
+    <section id="panel-recorder" class="glass-card is-hidden" aria-labelledby="recorder-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="recorder-heading" class="section-title">🎙 S0-3 助詞付き20語録音補助（開発・検証用）</h2>
+          <p class="helper-text">
+            平板と尾高を音響的に分離するため、すべて助詞「が」付きで1語ずつローカル録音し、16-bit PCM WAV を手元へ保存します。
+            保存したファイルは <code>_private/s0-3_recordings/</code> へ置いてローカル検証に使ってください（外部送信ゼロ）。
+          </p>
+        </div>
+        <button type="button" id="btn-wipe-all-recordings" class="btn btn-danger btn-sm">🧹 全録音バッファを即時ゼロ破棄</button>
+      </div>
+
+      <div class="recorder-summary">
+        <span id="recorder-progress-pill" class="pill pill-engine">録音進捗: 0 / 20 語</span>
+        <span id="recorder-status-text" class="helper-text">マイクを使う場合のみ録音開始時にブラウザ許可を求めます。</span>
+      </div>
+
+      <div id="recorder-word-grid" class="word-grid"></div>
+    </section>
+
+    <footer class="app-footer">
+      taibon-yomi-check v0.2.0 (MIT License) — 完全ローカル実行（Phase 1 Web Wasm 696,407語 / Phase 2 Tauri v2 Desktop・0.65x＋2回読み既定・テレメトリゼロ）
+    </footer>
+  </div>
+
+  <!-- タップ修正モーダル（候補チップ・自由かな編集・拍タップ核変更・即試聴・確認済） -->
+  <div id="edit-modal-backdrop" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="edit-modal-title" class="modal-title">読み・アクセントを直す</h3>
+          <span id="edit-modal-flag-pill" class="pill"></span>
+        </div>
+        <button type="button" id="btn-close-modal" class="btn btn-sm" aria-label="閉じる">✕ 閉じる</button>
+      </div>
+
+      <p id="edit-modal-note" class="modal-note is-hidden"></p>
+
+      <div id="edit-candidates-section" class="modal-section is-hidden">
+        <span class="field-label">候補チップ（タップで即切替）</span>
+        <div id="edit-candidates-list" class="candidate-list"></div>
+      </div>
+
+      <div class="modal-section">
+        <label for="edit-kana-input" class="field-label">よみがな（ひらがな・カタカナ自由編集）</label>
+        <input id="edit-kana-input" type="text" class="text-input" placeholder="例: さっきゅうに">
+      </div>
+
+      <div class="modal-section">
+        <span class="field-label">声の下がり目をタップで変更（拍をタップすると、その拍の直後で下がります）</span>
+        <div id="edit-mora-picker" class="mora-picker"></div>
+        <div class="modal-preview-box">
+          <div>
+            <span class="field-label">現在の高低イメージ: </span>
+            <strong id="edit-accent-summary">-</strong>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="btn-modal-audition" class="btn btn-accent-soft btn-sm">🔊 ゆっくり試聴</button>
+            <button type="button" id="btn-modal-audition-ga" class="btn btn-sm">🔊 「〜が」付き単語精査</button>
+            <button type="button" id="btn-voice-register" class="btn btn-ok btn-sm is-hidden">🎤 声でアクセント登録</button>
+          </div>
+        </div>
+        <!-- Phase 2 声でアクセント登録ガイド（入力補助専用・発音採点なし・PCM即時ゼロ消去） -->
+        <div id="voice-register-panel" class="voice-register-panel is-hidden">
+          <p class="voice-register-guide">「橋が」のように<strong>助詞「が」を付けて</strong>約2秒で自然に読んでください（波形は核抽出直後にメモリから即時ゼロ消去されます）。</p>
+          <p id="voice-register-status" class="helper-text" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <!-- Phase 2 4階層辞書保存先スコープ（Tauri デスクトップ版のみ表示） -->
+      <div id="edit-desktop-scope-section" class="modal-section is-hidden">
+        <label for="edit-scope-select" class="field-label">永続辞書の保存先スコープ（案件 ＞ クライアント ＞ 共通）</label>
+        <select id="edit-scope-select" class="select-input">
+          <option value="project">案件辞書（この案件のみ）</option>
+          <option value="client">クライアント辞書（このクライアントの他案件でも共有）</option>
+          <option value="global_user">共通辞書（全案件で共有）</option>
+          <option value="session_only">保存しない（この画面のみ）</option>
+        </select>
+        <label id="proper-global-confirm-wrap" class="checkbox-row is-hidden">
+          <input id="proper-global-confirm-checkbox" type="checkbox">
+          <span>固有名詞・未知語を「共通辞書」へ登録することを明示承認する</span>
+        </label>
+        <p id="edit-scope-warning" class="helper-text"></p>
+      </div>
+
+      <div class="modal-section">
+        <label class="checkbox-row">
+          <input id="edit-confirmed-checkbox" type="checkbox">
+          <span>この語句を確認済みにする（✅）</span>
+        </label>
+        <p id="modal-phase-footnote" class="phase2-footnote">
+          ※ この修正はこのセッション画面内でのみ反映されます（台本本文の自動保存なし／永続4階層辞書は Phase 2 予定）。
+        </p>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-cancel-modal" class="btn">キャンセル</button>
+        <button type="button" id="btn-save-modal" class="btn btn-primary">反映する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase 2 登録語一覧ドロワー（Tauri デスクトップ版のみ） -->
+  <div id="dict-drawer-backdrop" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="dict-drawer-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="dict-drawer-title" class="modal-title">📚 4階層ユーザー辞書 登録語一覧</h3>
+          <p class="helper-text">現在のクライアント・案件で有効な登録語（優先順位: 案件 ＞ クライアント ＞ 共通）</p>
+        </div>
+        <button type="button" id="btn-close-dict-drawer" class="btn btn-sm">✕ 閉じる</button>
+      </div>
+      <div id="dict-drawer-list" class="dict-drawer-list"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# Cargo.toml — taibon-yomi-check ルートワークスペース定義（全8クレート統合＋省ディスク・Wasm最小サイズ設定）
+
+[workspace]
+resolver = "2"
+members = [
+    "crates/taibon-tts",
+    "crates/taibon-dict-builder",
+    "crates/taibon-analyzer",
+    "crates/taibon-dict-store",
+    "crates/taibon-pitch",
+    "crates/taibon-pdf",
+    "crates/taibon-wasm",
+    "src-tauri",
+]
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.test]
+debug = 0
+incremental = false
+
+[profile.release]
+debug = 0
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+

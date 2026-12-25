@@ -1,0 +1,33 @@
+# Cargo.toml — taibon-pdf クレートの設定ファイル（横書きPDF抽出・縦書き崩れ検知の依存とビルド方針を定義）
+
+[package]
+name = "taibon-pdf"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Pure-Rust local horizontal Japanese PDF text extractor and vertical/scan layout detector (Wasm compatible)"
+
+[lib]
+name = "taibon_pdf"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "taibon-pdf-cli"
+path = "src/main.rs"
+
+[dependencies]
+# lopdf (MIT): 純 Rust の PDF（Portable Document Format）解析ライブラリ。重い既定機能を外して軽量化する
+lopdf = { version = "0.48", default-features = false }
+# serde / serde_json (MIT OR Apache-2.0): Rust の構造体を JSON（データ交換用の共通書式）に変換する
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# WebAssembly（ブラウザ内で動く軽量バイナリ形式）向けに乱数バックエンドの wasm_js 機能を有効化する
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+lopdf = { version = "0.48", default-features = false, features = ["wasm_js"] }
+
+[dev-dependencies]
+# flate2 (MIT OR Apache-2.0): テスト用合成 PDF の FlateDecode（zlib 圧縮）ストリーム生成に使う
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+

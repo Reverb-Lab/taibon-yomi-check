@@ -1,0 +1,27 @@
+# crates/taibon-analyzer/Cargo.toml — 軽量 Tier 1 バイナリ辞書を用いて日本語台本の読み・アクセント・要注意語を解析する Wasm/ネイティブ両対応パッケージ
+
+[package]
+name = "taibon-analyzer"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Lightweight Japanese script reading, Tokyo pitch-accent, and voice-actor hazard analyzer (native + wasm32)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "taibon-bench-eval"
+path = "src/bin/taibon-bench-eval.rs"
+
+[features]
+default = ["wasm-exports"]
+wasm-exports = []
+
+[dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+

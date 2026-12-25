@@ -1,0 +1,25 @@
+# src-tauri/Cargo.toml — 台本読みチェック Phase 2 Tauri v2 デスクトップアプリ本体（MIT・完全ローカル・テレメトリ無効）
+
+[package]
+name = "taibon-yomi-check-desktop"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+description = "台本読みチェック — 完全ローカル動作の声優・ナレーター向け台本読み・アクセント確認デスクトップアプリ"
+
+[lib]
+name = "taibon_yomi_check_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+taibon-analyzer = { path = "../crates/taibon-analyzer" }
+taibon-dict-store = { path = "../crates/taibon-dict-store" }
+taibon-pdf = { path = "../crates/taibon-pdf" }
+taibon-pitch = { path = "../crates/taibon-pitch" }
+taibon-tts = { path = "../crates/taibon-tts" }
+tauri = { version = "2", features = [] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

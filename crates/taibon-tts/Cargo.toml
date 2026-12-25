@@ -1,0 +1,13 @@
+# crates/taibon-tts/Cargo.toml — 台本読みチェック用の音声合成(TTS)抽象化クレートの設定ファイル
+
+[package]
+name = "taibon-tts"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Offline-first TTS abstraction with localhost VOICEVOX HTTP engine and automatic fallback"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+

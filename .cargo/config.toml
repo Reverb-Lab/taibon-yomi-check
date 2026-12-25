@@ -1,0 +1,20 @@
+# .cargo/config.toml — ディスク空き容量節約のための軽量ビルド設定
+# ビルド出力をリポジトリ直下の target/ に集約し、デバッグ情報や差分キャッシュの肥大化を抑える
+
+[build]
+target-dir = "target"
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.test]
+debug = 0
+incremental = false
+
+[profile.release]
+debug = 0
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "symbols"

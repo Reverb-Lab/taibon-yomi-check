@@ -1,0 +1,22 @@
+# Cargo.toml — taibon-pitch（純Rust YIN/pYIN F0推定＋助詞付きモーラ核抽出クレート）
+# コピーレフト依存ゼロ（MIT）を厳守する。
+
+[package]
+name = "taibon-pitch"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Pure-Rust YIN/pYIN pitch tracker and particle-attached Japanese accent nucleus extractor with immediate PCM zeroization"
+
+[lib]
+name = "taibon_pitch"
+path = "src/lib.rs"
+
+[[bin]]
+name = "taibon-pitch-cli"
+path = "src/bin/taibon-pitch-cli.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<!-- index.html — S0-4 Web Speech API（ブラウザ内蔵の音声読み上げ機能）再生ループ最小検証画面 -->
+<!-- 外部通信・CDN（外部配信サーバー）を一切使わず、ローカル完結でかな修正→即再生の応答速度を計測する -->
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- CSP（Content Security Policy：外部への通信や不正スクリプト実行をブラウザ側で遮断する防壁） -->
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none';"
+  >
+  <title>S0-4 Web Speech API 再生ループ最小検証 | taibon-yomi-check</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="container">
+    <header class="page-header">
+      <h1>S0-4 Web Speech API 再生ループ最小検証</h1>
+      <p class="subtitle">
+        漢字原文ではなく<strong>編集後の「読み（かな）」</strong>を <code>SpeechSynthesisUtterance</code> へ渡し、
+        <code>cancel()</code> 即リセットから <code>onstart</code> までの応答遅延（ms）をローカル完結で実測します。
+      </p>
+      <p class="privacy-badge">外部送信ゼロ（connect-src 'self' / CDN不使用 / ローカルブラウザ完結）</p>
+    </header>
+
+    <!-- セクション1: 音声一覧の事前ウォームアップ確認エリア -->
+    <section class="panel" aria-labelledby="voice-heading">
+      <div class="panel-header">
+        <h2 id="voice-heading">1. 音声ウォームアップ（<code>getVoices()</code> / <code>voiceschanged</code>）</h2>
+        <button type="button" id="btn-refresh-voices" class="btn-secondary">音声リスト再取得</button>
+      </div>
+      <div class="status-grid">
+        <div class="metric-box">
+          <span class="metric-label">API 対応状況</span>
+          <strong id="api-support-status">確認中...</strong>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">ウォームアップ完了</span>
+          <strong id="warmup-status">待機中...</strong>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">利用可能音声（合計 / ja系）</span>
+          <strong id="voice-count-status">0 / 0</strong>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <label for="voice-select">使用音声（<code>ja-JP</code> を優先自動選択）</label>
+        <select id="voice-select" aria-label="読み上げに使う音声"></select>
+      </div>
+
+      <details class="voice-list-details">
+        <summary>利用可能音声一覧を表示</summary>
+        <ul id="voice-list" class="voice-list"></ul>
+      </details>
+    </section>
+
+    <!-- セクション2: 漢字原文と編集可能な読み（かな）の入力・再生エリア -->
+    <section class="panel" aria-labelledby="editor-heading">
+      <h2 id="editor-heading">2. 原文と編集可能な「読み（かな）」再生ループ</h2>
+
+      <div class="preset-bar" role="group" aria-label="テスト例文プリセット">
+        <span class="preset-label">例文切替:</span>
+        <button type="button" class="btn-chip" data-preset="0">早急・代替案・重複</button>
+        <button type="button" class="btn-chip" data-preset="1">橋・端・箸</button>
+        <button type="button" class="btn-chip" data-preset="2">雨・飴</button>
+      </div>
+
+      <div class="editor-grid">
+        <div class="field-block">
+          <label for="kanji-input">漢字原文（表示・比較用：<code>utterance.text</code> には渡さない）</label>
+          <textarea id="kanji-input" rows="3"></textarea>
+        </div>
+        <div class="field-block">
+          <label for="kana-input">編集可能な「読み（かな）」欄（<strong>この文字列</strong>を <code>utterance.text</code> へ渡す）</label>
+          <textarea id="kana-input" rows="3"></textarea>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="slider-group">
+          <label for="rate-range">話速: <span id="rate-value">1.00</span>x</label>
+          <input id="rate-range" type="range" min="0.6" max="1.6" step="0.05" value="1.0">
+        </div>
+        <div class="slider-group">
+          <label for="pitch-range">高さ: <span id="pitch-value">1.00</span></label>
+          <input id="pitch-range" type="range" min="0.7" max="1.3" step="0.05" value="1.0">
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button type="button" id="btn-speak" class="btn-primary">▶ かなで再生（cancel() 即リセット）</button>
+        <button type="button" id="btn-rapid-test" class="btn-secondary">⚡ 2連続クリック即キャンセル検証</button>
+        <button type="button" id="btn-stop" class="btn-danger">■ 停止</button>
+      </div>
+    </section>
+
+    <!-- セクション3: 変更前後と遅延サマリ -->
+    <section class="panel" aria-labelledby="summary-heading">
+      <h2 id="summary-heading">3. 変更前後の送信かな確認 ＆ クリック→<code>onstart</code> 遅延サマリ</h2>
+      <div class="compare-grid">
+        <div class="compare-card">
+          <span class="metric-label">前回 <code>utterance.text</code> へ渡したかな</span>
+          <p id="prev-utterance-text" class="mono-box">（まだ再生していません）</p>
+        </div>
+        <div class="compare-card">
+          <span class="metric-label">今回 <code>utterance.text</code> へ渡したかな（実送信値）</span>
+          <p id="curr-utterance-text" class="mono-box">（まだ再生していません）</p>
+        </div>
+      </div>
+
+      <div class="status-grid">
+        <div class="metric-box">
+          <span class="metric-label">最新クリック→<code>onstart</code> 遅延</span>
+          <strong id="latest-latency">- ms</strong>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">中央値 / 最小 / 最大（<code>onstart</code> 成功分）</span>
+          <strong id="stats-latency">- / - / - ms</strong>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">最新イベント状態</span>
+          <strong id="playback-state">待機中</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- セクション4: 再生履歴ログ -->
+    <section class="panel" aria-labelledby="log-heading">
+      <div class="panel-header">
+        <h2 id="log-heading">4. 計測履歴ログ</h2>
+        <button type="button" id="btn-clear-log" class="btn-secondary">履歴をクリア</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>時刻</th>
+              <th><code>utterance.text</code>（実際に渡したかな）</th>
+              <th>漢字原文と別か</th>
+              <th>音声</th>
+              <th>click→onstart</th>
+              <th>click→onend</th>
+              <th>状態</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
