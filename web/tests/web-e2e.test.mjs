@@ -12,7 +12,11 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = path.resolve(__dirname, "..");
-const CHROME_BIN = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME_BIN = process.env.TAIBON_CHROME_BIN || {
+  darwin: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  win32: path.join(process.env.PROGRAMFILES || "C:\\Program Files", "Google", "Chrome", "Application", "chrome.exe"),
+}[process.platform] || "google-chrome";
+const REAL_SPEECH = process.env.TAIBON_TEST_REAL_SPEECH === "1";
 
 // 拡張子ごとの MIME タイプ（Wasm を正しく読み込むため .wasm は application/wasm が必須）
 const MIME_TYPES = {
@@ -98,9 +102,12 @@ async function launchHeadlessChrome(url) {
   );
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let launchError;
+  chrome.on("error", (error) => { launchError = error; });
   let target = null;
   for (let i = 0; i < 50; i += 1) {
     await sleep(150);
+    if (launchError || chrome.exitCode !== null) break;
     try {
       const resp = await fetch(`http://127.0.0.1:${debugPort}/json/list`);
       const list = await resp.json();
@@ -113,7 +120,11 @@ async function launchHeadlessChrome(url) {
       // 起動待ちリトライ
     }
   }
-  assert.ok(target, "ローカル Google Chrome の CDP 接続先が見つかりませんでした");
+  if (!target) {
+    chrome.kill();
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+    assert.fail(`Chrome を起動できませんでした (${CHROME_BIN}): ${launchError?.message || "CDP 接続先なし"}。TAIBON_CHROME_BIN で実行ファイルを指定できます。`);
+  }
 
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
@@ -297,8 +308,7 @@ test("1. 静的セキュリティ＆CSP整合監査（危険API・許可外外�
   );
 });
 
-test("2. 実 Chrome E2E（実Wasm解析・タップ修正・再生遅延・PDF抽出警告・20語補助・レスポンシブ）", async () => {
-  assert.ok(fs.existsSync(CHROME_BIN), "Google Chrome.app が見つかりません");
+test("2. 実 Chrome E2E（実Wasm解析・タップ修正・再生制御・PDF抽出警告・20語補助・レスポンシブ）", async () => {
   assert.ok(
     fs.existsSync(path.join(WEB_ROOT, "pkg/taibon_wasm.js")),
     "web/pkg/taibon_wasm.js が未生成です"
@@ -310,9 +320,23 @@ test("2. 実 Chrome E2E（実Wasm解析・タップ修正・再生遅延・PDF�
 
   const { server, port } = await startLocalStaticServer();
   const screenshotDir = process.env.TAIBON_SCREENSHOT_DIR || "";
-  const browser = await launchHeadlessChrome(`http://127.0.0.1:${port}/?demo=1`);
+  let browser;
 
   try {
+    browser = await launchHeadlessChrome("about:blank");
+    if (!REAL_SPEECH) {
+      await browser.send("Page.addScriptToEvaluateOnNewDocument", {
+        source: `
+          class TestUtterance {
+            constructor(text) { this.text = text; }
+          }
+          window.SpeechSynthesisUtterance = TestUtterance;
+          speechSynthesis.getVoices = () => [{ name: "Test Local", lang: "ja-JP", localService: true }];
+          speechSynthesis.speak = utterance => utterance.onstart();
+        `,
+      });
+    }
+    await browser.send("Page.navigate", { url: `http://127.0.0.1:${port}/?demo=1` });
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // Wasm 初期化と ?demo=1 自動サンプル解析の完了を待つ（Tier 2 が配置済みならバックグラウンド読込も待つ）
@@ -499,10 +523,13 @@ test("2. 実 Chrome E2E（実Wasm解析・タップ修正・再生遅延・PDF�
         `Web Speech 再生テキストに話者名が混入しています: ${speechResult.lastUtteranceText}`
       );
     }
-    assert.ok(
-      typeof speechResult.lastLatencyMs === "number" && speechResult.lastLatencyMs < 500,
-      `Web Speech 応答遅延が 500ms 未満ではありません: ${speechResult.lastLatencyMs}`
-    );
+    assert.equal(typeof speechResult.lastLatencyMs, "number", "Web Speech の onstart が記録されていません");
+    if (REAL_SPEECH) {
+      assert.ok(
+        speechResult.lastLatencyMs < 500,
+        `Web Speech 応答遅延が 500ms 未満ではありません: ${speechResult.lastLatencyMs}`
+      );
+    }
 
     // 3b) 難読・同形異音テスト台本ボタン（大人気ない/大人気・熟字訓・ト書き・インラインルビ《ほしよみ》）
     const longtailChecks = await browser.evalJs(`(() => {
@@ -542,6 +569,25 @@ test("2. 実 Chrome E2E（実Wasm解析・タップ修正・再生遅延・PDF�
         `無音ト書き行が発声スキップされていません: ${longtailChecks.allSpoken}`
       );
     }
+
+    const extendedKanji = await browser.evalJs(`(() => {
+      document.getElementById("script-input").value = "合図の紋は𠮷龘靐です。\\n合図の紋は𠮷《よし》です。";
+      document.getElementById("btn-analyze").click();
+      const [unmarked, marked] = window.__TAIBON_APP__.state.analysis.sentences;
+      return {
+        review: [...document.querySelectorAll(".flag-proper ruby")].some(el =>
+          el.textContent.includes("𠮷龘靐") && el.querySelector("rt").textContent === "？要確認"),
+        unmarked: unmarked.spoken_hiragana,
+        markedRuby: [...document.querySelectorAll('[data-sentence-idx="1"] ruby')].some(el =>
+          el.firstChild.textContent.includes("𠮷") && el.querySelector("rt").textContent.includes("よし")),
+        marked: marked.spoken_hiragana,
+      };
+    })()`);
+    assert.equal(extendedKanji.review, true, "補助漢字の未知語が要確認になっていません");
+    assert.ok(!extendedKanji.unmarked.includes("𠮷") && extendedKanji.unmarked.includes("［要確認］"));
+    assert.equal(extendedKanji.markedRuby, true, "指定ルビが表示されていません");
+    assert.equal(extendedKanji.marked, "あいずのもんわよしです。");
+    await browser.evalJs('document.getElementById("btn-longtail-demo").click()');
 
     // 4) 要確認一覧コピー
     const copiedText = await browser.evalJs(`(async () => {
@@ -676,19 +722,77 @@ test("2. 実 Chrome E2E（実Wasm解析・タップ修正・再生遅延・PDF�
     assert.deepEqual(browser.consoleErrors, [], `ブラウザエラー発生: ${browser.consoleErrors.join("; ")}`);
     assert.deepEqual(browser.externalUrls, [], `外部通信発生: ${browser.externalUrls.join(", ")}`);
   } finally {
-    await browser.close();
+    await browser?.close();
+    server.close();
+  }
+});
+
+test("Web Speech にはローカルと確認できる音声でのみ台本を渡す", async () => {
+  const { server, port } = await startLocalStaticServer();
+  let browser;
+  try {
+    browser = await launchHeadlessChrome("about:blank");
+    await browser.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `
+        window.testVoices = [];
+        window.testSpeechCalls = [];
+        window.SpeechSynthesisUtterance = class {
+          constructor(text) { this.text = text; }
+        };
+        speechSynthesis.getVoices = () => window.testVoices;
+        speechSynthesis.speak = utterance => {
+          window.testSpeechCalls.push(utterance.voice?.localService ?? null);
+          utterance.onstart();
+          utterance.onend();
+        };
+      `,
+    });
+    await browser.send("Page.navigate", { url: `http://127.0.0.1:${port}/?demo=1` });
+    for (let i = 0; i < 80; i += 1) {
+      if (await browser.evalJs('Boolean(document.querySelector(\'[data-play-sentence="0"]\'))')) break;
+      await new Promise(r => setTimeout(r, 150));
+    }
+    const result = await browser.evalJs(`(async () => {
+      const play = document.querySelector('[data-play-sentence="0"]');
+      const select = document.getElementById("voice-select");
+      const remote = { name: "Test Remote", lang: "ja-JP", localService: false };
+      const local = { name: "Test Local", lang: "ja-JP", localService: true };
+      const setVoices = voices => {
+        window.testVoices = voices;
+        speechSynthesis.dispatchEvent(new Event("voiceschanged"));
+      };
+      setVoices([remote]);
+      const offeredRemote = [...select.options].some(o => o.textContent.includes(remote.name));
+      play.click();
+      setVoices([]);
+      play.click();
+      document.getElementById("btn-play-all").click();
+      const unverifiedCalls = window.testSpeechCalls.splice(0);
+      const unavailableStatus = document.getElementById("speech-state-label").textContent;
+      const playingAll = window.__TAIBON_APP__.state.speech.playingAll;
+      setVoices([local, remote]);
+      play.click();
+      await new Promise(r => setTimeout(r, 600));
+      return { offeredRemote, unverifiedCalls, unavailableStatus, playingAll, localCalls: window.testSpeechCalls };
+    })()`);
+    assert.deepEqual(result.unverifiedCalls, [], "ローカルと確認できない音声へ台本を渡しました");
+    assert.equal(result.offeredRemote, false, "ネットワーク音声が選択肢に表示されています");
+    assert.match(result.unavailableStatus, /ローカル音声/);
+    assert.equal(result.playingAll, false, "ローカル音声がない状態で連続再生中になっています");
+    assert.deepEqual(result.localCalls, [true, true], "ローカル音声が2回読みの両方で指定されていません");
+  } finally {
+    await browser?.close();
     server.close();
   }
 });
 
 test("3. Phase 2 Tauri モック IPC E2E（4階層辞書・固有名詞保護・声登録ゼロ消去・縦書き復元・内蔵TTS）", async () => {
-  assert.ok(fs.existsSync(CHROME_BIN), "Google Chrome.app が見つかりません");
-
   const { server, port } = await startLocalStaticServer();
   const screenshotDir = process.env.TAIBON_SCREENSHOT_DIR || "";
-  const browser = await launchHeadlessChrome("about:blank");
+  let browser;
 
   try {
+    browser = await launchHeadlessChrome("about:blank");
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // ページ読込前にモック Tauri IPC（window.__TAURI__.core.invoke）を注入し、Phase 2 デスクトップモードを起動する
@@ -962,7 +1066,7 @@ test("3. Phase 2 Tauri モック IPC E2E（4階層辞書・固有名詞保護・
     assert.deepEqual(browser.consoleErrors, [], `Phase 2 ブラウザエラー: ${browser.consoleErrors.join("; ")}`);
     assert.deepEqual(browser.externalUrls, [], `Phase 2 外部通信発生: ${browser.externalUrls.join(", ")}`);
   } finally {
-    await browser.close();
+    await browser?.close();
     server.close();
   }
 });

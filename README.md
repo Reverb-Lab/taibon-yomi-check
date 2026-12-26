@@ -18,6 +18,7 @@
 - **完全ローカル・プライバシー最優先**:
   - 外部 API 送信・CDN（外部配信サーバー）読み込み・アクセス解析・テレメトリ（利用状況送信）はすべて **ゼロ**。
   - 台本本文を `localStorage` へ自動保存せず、厳格な CSP（Content Security Policy＝ブラウザの通信・実行制限ルール）で保護します。
+  - Web Speech の読み上げは、ブラウザがローカルと報告する音声（`localService === true`）を使います。対応する音声がない環境では、読み上げ以外の下読み機能を利用できます。
 
 ---
 
@@ -48,8 +49,17 @@ Cloudflare Pages などの静的ホスティング（Phase 1 Web Wasm・**696,40
 cd web && python3 -m http.server 8765 --bind 127.0.0.1
 ```
 ブラウザで `http://127.0.0.1:8765/` を開いて利用してください（`?demo=1` でサンプル台本 3 秒体験、`?theme=dark` でダークテーマ起動）。使い終わったらターミナルで `Ctrl+C` を押して停止します。
+Web UI は縦書き PDF を検知して手動貼付を案内します。列順復元とルビ分離はデスクトップ版の「縦書き PDF 列順復元」で利用できます。
 
 ### Phase 2 Tauri v2 デスクトップ版（ローカルビルド＆起動）
+
+Rust と [Tauri の OS 別ビルド前提条件](https://v2.tauri.app/start/prerequisites/) を用意してください。ワークスペース全体のテストにも同じ前提条件が必要です。Ubuntu 22.04 では以下を実行します。
+
+```bash
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+```
+
 ```bash
 CARGO_TARGET_DIR=$PWD/target cargo build -p taibon-yomi-check-desktop
 ./target/debug/taibon-yomi-check-desktop
@@ -60,11 +70,13 @@ CARGO_TARGET_DIR=$PWD/target cargo build -p taibon-yomi-check-desktop
 
 ## テスト・検証の実行方法
 
+Web E2E には Node.js 22 以上と Google Chrome が必要です。標準の場所に Chrome がない場合は環境変数 `TAIBON_CHROME_BIN` に実行ファイルのパスを指定してください。既定の E2E では Web Speech の音声出力をモックし、ブラウザ上で再生制御を検証します。ローカル音声を利用できる環境で、実際の再生開始が 500 ms 未満かを測る場合は `TAIBON_TEST_REAL_SPEECH=1 node --test web/tests/web-e2e.test.mjs` を実行してください。
+
 ```bash
 # Rust ワークスペース全単体・結合テスト（全 8 クレート）
 CARGO_TARGET_DIR=$PWD/target cargo test --workspace
 
-# ライセンス監査（GPL / LGPL / AGPL / CC-BY-SA 0 件確認）
+# 現在のターゲットで使われる Cargo 依存の宣言ライセンスを表示
 CARGO_TARGET_DIR=$PWD/target cargo tree --workspace -f "{p} [{l}]"
 
 # Phase 1 Web / Phase 2 Tauri モック IPC E2E テスト（Node.js）
@@ -91,7 +103,7 @@ CARGO_TARGET_DIR=$PWD/target cargo run --release --bin taibon-pitch-cli -- \
 
 ## ライセンスと外部音声モデルの取り扱い
 
-- **本体コード**: **MIT License**（詳細は [LICENSE](./LICENSE) および [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md) を参照）。GPL / LGPL / AGPL / CC-BY-SA 依存は **0 件** です。
+- **本体コード**: **MIT License**（詳細は [LICENSE](./LICENSE) および [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md) を参照）。全ターゲットの Cargo メタデータには、MIT または Apache-2.0 を選べる `r-efi` の2バージョンがあり、選択肢に LGPL-2.1-or-later が含まれます。Linux デスクトップの GTK・WebKitGTK は、LGPL 部分を含む OS 側のライブラリです。
   - Phase 2 デスクトップ版（`src-tauri` / `tauri v2`）の推移依存に含まれる未改変 `MPL-2.0` 5 クレート（`option-ext`, `cssparser`, `cssparser-macros`, `dtoa-short`, `selectors`）の帰属・MIT 両立注記は `THIRD_PARTY_LICENSES.md` §2.1 に明記しています。
 - **辞書データ**: `open_jtalk-1.11` `mecab-naist-jdic`（BSD-3-Clause）および `WorksApplications/SudachiDict`（Apache-2.0）から固有名詞を分離した 2 階層ベース辞書を使用しています。
 - **外部 TTS 音声モデル非同梱**: 外部音声合成モデル（VOICEVOX `.vvm` / piper-plus ONNX 等）はモデル・キャラクター独自の利用規約（クレジット表記義務・禁止事項等）を持つため、**本 Git リポジトリには同梱していません**（`artifacts/models_cache/` は `.gitignore` 除外済）。

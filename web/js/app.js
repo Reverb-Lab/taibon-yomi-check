@@ -219,8 +219,8 @@ function isJapaneseVoice(voice) {
 }
 
 /**
- * プライバシー保護のためローカル完結（localService === true）の日本語音声を最優先で選ぶ。
- * voices: 利用可能音声一覧 → 戻り値: 選択インデックス（無ければ -1）
+ * ローカル音声の一覧から日本語音声を優先して選ぶ。
+ * voices: 利用可能なローカル音声一覧 → 戻り値: 選択インデックス（無ければ -1）
  */
 function pickPreferredVoiceIndex(voices) {
   if (voices.length === 0) {
@@ -229,15 +229,11 @@ function pickPreferredVoiceIndex(voices) {
   const preferredLocal = ["kyoko", "otoya", "o-ren", "hattori", "haruka", "ayumi", "ichiro"];
   for (const name of preferredLocal) {
     const idx = voices.findIndex(
-      (v) => v.localService && isJapaneseVoice(v) && (v.name || "").toLowerCase().includes(name)
+      (v) => isJapaneseVoice(v) && (v.name || "").toLowerCase().includes(name)
     );
     if (idx !== -1) {
       return idx;
     }
-  }
-  const firstLocalJa = voices.findIndex((v) => v.localService && isJapaneseVoice(v));
-  if (firstLocalJa !== -1) {
-    return firstLocalJa;
   }
   const firstJa = voices.findIndex((v) => isJapaneseVoice(v));
   return firstJa !== -1 ? firstJa : 0;
@@ -280,20 +276,19 @@ function refreshVoices() {
     return 0;
   }
 
-  const voices = window.speechSynthesis.getVoices() || [];
+  const voices = (window.speechSynthesis.getVoices() || []).filter((voice) => voice.localService === true);
   appState.voices = voices;
 
-  if (voices.length === 0 && !appState.bridge.available) {
+  if (voices.length === 0 && !appState.bridge.available && !appState.desktop.enabled) {
     const opt = document.createElement("option");
     opt.value = "";
-    opt.textContent = "音声を読み込み中...";
+    opt.textContent = "ローカル音声が見つかりません";
     frag.appendChild(opt);
   } else {
     voices.forEach((voice, idx) => {
       const opt = document.createElement("option");
       opt.value = String(idx);
-      const localTag = voice.localService ? "ローカル" : "ネットワーク";
-      opt.textContent = `${voice.name} [${voice.lang}] (${localTag})`;
+      opt.textContent = `${voice.name} [${voice.lang}] (ローカル)`;
       frag.appendChild(opt);
     });
   }
@@ -644,7 +639,16 @@ function speakViaWebSpeech(
     appState.speech.twoPassTimerId = null;
   }
   if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance !== "function") {
+    stopSpeechPlayback();
     dom.speechStateLabel.textContent = "このブラウザは Web Speech API に非対応です";
+    return;
+  }
+
+  const voiceValue = dom.voiceSelect.value;
+  const selectedVoice = voiceValue === "" ? null : appState.voices[Number(voiceValue)];
+  if (selectedVoice?.localService !== true) {
+    stopSpeechPlayback();
+    dom.speechStateLabel.textContent = "ローカル音声が見つからないため、再生できません";
     return;
   }
 
@@ -664,9 +668,6 @@ function speakViaWebSpeech(
       : cleanKana.replace(/[ ]+/g, "");
   const connectedPass2 = cleanKana.replace(/[ ]+/g, "");
 
-  const voiceIdx = Number(dom.voiceSelect.value);
-  const selectedVoice =
-    Number.isInteger(voiceIdx) && appState.voices[voiceIdx] ? appState.voices[voiceIdx] : null;
   const baseLabel = options.label || "再生";
 
   if (typeof options.sentenceIdx === "number") {
@@ -680,11 +681,9 @@ function speakViaWebSpeech(
       return;
     }
     const utt2 = new window.SpeechSynthesisUtterance(connectedPass2);
-    utt2.lang = selectedVoice?.lang || "ja-JP";
+    utt2.lang = selectedVoice.lang || "ja-JP";
     utt2.rate = 1.0;
-    if (selectedVoice) {
-      utt2.voice = selectedVoice;
-    }
+    utt2.voice = selectedVoice;
     appState.speech.lastUtteranceText = utt2.text;
     dom.speechKanaPreview.textContent = `再生かな(2/2): ${utt2.text}`;
 
@@ -716,11 +715,9 @@ function speakViaWebSpeech(
 
   // 1回目（単語ごと／通常）を発声する
   const utterance = new window.SpeechSynthesisUtterance(spokenPass1);
-  utterance.lang = selectedVoice?.lang || "ja-JP";
+  utterance.lang = selectedVoice.lang || "ja-JP";
   utterance.rate = effectiveRate;
-  if (selectedVoice) {
-    utterance.voice = selectedVoice;
-  }
+  utterance.voice = selectedVoice;
 
   appState.speech.lastUtteranceText = utterance.text;
   appState.speech.lastEngineUsed = "web-speech";
@@ -863,7 +860,7 @@ function formatFlagLabel(flag) {
  * text: 表記文字列 → 戻り値: 漢字を含めば true
  */
 function containsKanji(text) {
-  return /[\u4E00-\u9FFF\u3400-\u4DBF々ヶヵ]/.test(text);
+  return /[\p{Unified_Ideograph}\u{2F800}-\u{2FA1F}々ヶヵ]/u.test(text);
 }
 
 /**

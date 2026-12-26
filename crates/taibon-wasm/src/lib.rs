@@ -171,17 +171,15 @@ mod tests {
         assert!(vert_parsed.manual_paste_recommended);
 
         let dict_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../artifacts/s0-2_wasm/tier1_naist_jdic.bin");
+            .join("../../web/pkg/tier1_naist_jdic.bin");
         let dict_bytes = fs::read(dict_path).unwrap();
         let mut analyzer = TaibonAnalyzer::from_dict_bytes(&dict_bytes).unwrap();
 
         let tier2_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../artifacts/s0-2_wasm/tier2_sudachi_longtail.bin");
-        if tier2_path.exists() {
-            let t2_bytes = fs::read(tier2_path).unwrap();
-            let total = analyzer.load_tier2(&t2_bytes).unwrap();
-            assert!(total > 500_000);
-        }
+            .join("../../web/pkg/tier2_sudachi_longtail.bin");
+        let t2_bytes = fs::read(tier2_path).unwrap();
+        let total = analyzer.load_tier2(&t2_bytes).unwrap();
+        assert!(total > 500_000);
 
         let analysis = analyzer.analyze_script(&horiz_parsed.full_text);
         assert_eq!(analysis.sentences.len(), 1);

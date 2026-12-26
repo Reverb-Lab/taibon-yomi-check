@@ -115,7 +115,7 @@ limitations under the License.
 
 ## 2. Rust ワークスペース依存クレート一覧（`cargo tree --workspace` 監査済み）
 
-本ワークスペース（`taibon-tts`, `taibon-dict-builder`, `taibon-analyzer`, `taibon-pitch`, `taibon-pdf`, `taibon-wasm`）が直接または間接的に利用する全クレートのライセンスは以下の通りであり、すべて MIT 互換の寛容型（Permissive）ライセンスです。
+ワークスペースの主な依存クレートとその宣言ライセンスは以下の通りです。
 
 | クレート名 | ライセンス（SPDX） | 主な用途 |
 | :--- | :--- | :--- |
@@ -149,7 +149,8 @@ limitations under the License.
 | `cssparser`, `cssparser-macros`, `dtoa-short`, `selectors` | `MPL-2.0` | `tauri-utils` / HTML・CSS 解析補助（未改変利用） |
 
 - **MIT 本体との両立**: 本プロジェクトでは上記 5 クレートを一切改変せず外部ライブラリ依存として利用しているため、MPL-2.0 第 3.3 条に基づき本リポジトリ本体（MIT License）の配布条件と矛盾なく両立します。
-- **ソースコード入手先**: 上記 5 クレートの正確なバージョン（`Cargo.lock` 記載）のソースコードは [crates.io](https://crates.io/) から常時入手可能です。GPL / LGPL / AGPL / CC-BY-SA 依存は引き続き **0 件** です。
+- **ソースコード入手先**: 上記 5 クレートの正確なバージョン（`Cargo.lock` 記載）のソースコードは [crates.io](https://crates.io/) から常時入手可能です。
+- **ターゲット別の範囲**: 全ターゲットの `cargo metadata --locked --format-version 1` には `r-efi` 5.3.0 と 7.2.0 が含まれます。どちらも `MIT OR Apache-2.0 OR LGPL-2.1-or-later` を宣言しています。Linux デスクトップが利用する GTK・WebKitGTK などの OS ライブラリには、Cargo の一覧とは別に LGPL 部分があります。
 
 ---
 

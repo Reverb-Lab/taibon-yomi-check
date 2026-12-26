@@ -225,14 +225,18 @@ fn is_pure_ruby_kana(s: &str) -> bool {
         })
 }
 
-// 漢字系文字（漢字・々・〆・ヶ・ヵ・〇）かどうかを判定する補助関数。c: 文字 → 戻り値: ルビ親字になり得る漢字なら true
-fn is_ruby_target_kanji(c: char) -> bool {
+// 未知語分類とルビ親字の検出で同じ漢字範囲を使う。
+pub(crate) fn is_kanji_like(c: char) -> bool {
     let u = c as u32;
     matches!(c, '々' | '〆' | 'ヶ' | 'ヵ' | '〇')
         || (0x2E80..=0x2FD5).contains(&u)
         || (0x3400..=0x4DBF).contains(&u)
         || (0x4E00..=0x9FFF).contains(&u)
         || (0xF900..=0xFA6A).contains(&u)
+        || matches!(
+            u,
+            0x20000..=0x2A6DF | 0x2A700..=0x2EE5F | 0x2F800..=0x2FA1F | 0x30000..=0x3347F
+        )
 }
 
 // 文中のインラインルビ（`漢字《よみ》`, `｜漢字の句《よみ》`, `漢字［よみ］`, `漢字[よみ]`）を抽出し、ルビ除去済み文字列と固定ルビ区間配列を返す。text: 文 → 戻り値: (プレーン文, 固定ルビ配列)
@@ -328,8 +332,8 @@ fn find_implicit_ruby_base_start(out_chars: &[char]) -> usize {
     }
     let last = out_chars[n - 1];
     let mut k = n - 1;
-    if is_ruby_target_kanji(last) {
-        while k > 0 && is_ruby_target_kanji(out_chars[k - 1]) {
+    if is_kanji_like(last) {
+        while k > 0 && is_kanji_like(out_chars[k - 1]) {
             k -= 1;
         }
     } else if last.is_ascii_alphanumeric() || ('Ａ'..='ｚ').contains(&last) {
