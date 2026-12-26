@@ -7,7 +7,7 @@ use crate::dict::{
 };
 use crate::phonology::{hira_to_kata, kata_to_hira, recompute_accent_phrase, split_moras};
 use crate::script_parser::{
-    compute_counter_euphony, parse_numeral_value, resolve_orthographic_special,
+    compute_counter_euphony, is_kanji_like, parse_numeral_value, resolve_orthographic_special,
     verbalize_arabic_number, ForcedRubySpan,
 };
 use crate::{AnalyzedToken, ReadingAccentCandidate, ReviewFlag, UserDictOverlay};
@@ -36,12 +36,7 @@ fn classify_char(c: char) -> CharCat {
         || (0xFF66..=0xFF9F).contains(&u)
     {
         CharCat::Katakana
-    } else if matches!(c, '々' | '〆' | 'ヶ' | 'ヵ' | '〇')
-        || (0x2E80..=0x2FD5).contains(&u)
-        || (0x3400..=0x4DBF).contains(&u)
-        || (0x4E00..=0x9FFF).contains(&u)
-        || (0xF900..=0xFA6A).contains(&u)
-    {
+    } else if is_kanji_like(c) {
         CharCat::Kanji
     } else if c.is_ascii_digit() || (0xFF10..=0xFF19).contains(&u) {
         CharCat::Numeric

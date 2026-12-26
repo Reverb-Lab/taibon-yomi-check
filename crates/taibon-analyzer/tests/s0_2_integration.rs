@@ -9,19 +9,13 @@ use taibon_analyzer::{recompute_accent_phrase, ReviewFlag, TaibonAnalyzer, UserD
 // リポジトリ内の実コンパイル済み Tier 1 辞書ファイルのパスを取得する補助関数。引数なし → 戻り値: PathBuf
 fn tier1_dict_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../artifacts/s0-2_wasm/tier1_naist_jdic.bin")
-}
-
-// 1,000字ベンチマーク用の完全オリジナル検証台本ファイルのパスを取得する補助関数。引数なし → 戻り値: PathBuf
-fn sample_1000_script_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../artifacts/s0-2_wasm/sample_script_1000chars.txt")
+        .join("../../web/pkg/tier1_naist_jdic.bin")
 }
 
 // テスト用に実バイナリ辞書から TaibonAnalyzer を初期化する補助関数。引数なし → 戻り値: TaibonAnalyzer
 fn load_real_analyzer() -> TaibonAnalyzer {
     let bytes = fs::read(tier1_dict_path())
-        .expect("artifacts/s0-2_wasm/tier1_naist_jdic.bin が見つかりません");
+        .expect("web/pkg/tier1_naist_jdic.bin が見つかりません");
     TaibonAnalyzer::from_dict_bytes(&bytes).expect("Tier 1 辞書のロードに失敗")
 }
 
@@ -59,6 +53,26 @@ fn test_proper_nouns_and_unknown_words_are_isolated_without_guessing() {
         kata_tok
             .review_flags
             .contains(&ReviewFlag::ProperNounOrUnknown)
+    );
+}
+
+#[test]
+fn test_supplementary_kanji_requires_review_unless_ruby_is_given() {
+    let analyzer = load_real_analyzer();
+    let analysis = analyzer.analyze_script("合図の紋は𠮷龘靐です。\n合図の紋は𠮷《よし》です。");
+    let unmarked = &analysis.sentences[0];
+    let token = unmarked
+        .tokens
+        .iter()
+        .find(|token| token.surface.contains('𠮷'))
+        .expect("補助漢字を含むトークン");
+    assert!(token.review_flags.contains(&ReviewFlag::ProperNounOrUnknown));
+    assert_eq!(token.reading_hiragana, None);
+    assert!(unmarked.spoken_hiragana.contains("［要確認］"));
+    assert!(!unmarked.spoken_hiragana.contains('𠮷'));
+    assert_eq!(
+        analysis.sentences[1].spoken_hiragana,
+        "あいずのもんわよしです。"
     );
 }
 
@@ -205,8 +219,7 @@ fn test_accent_phrase_chaining_and_manual_recompute() {
 #[test]
 fn test_1000_char_script_benchmark_under_gate() {
     let analyzer = load_real_analyzer();
-    let script = fs::read_to_string(sample_1000_script_path())
-        .expect("sample_script_1000chars.txt の読み込みに失敗");
+    let script = "案内役：静かな岸辺を歩くと、白い小舟が見えます。\n（灯りを落とす）\n".repeat(34);
     let char_count = script.chars().count();
     assert!(
         char_count >= 1000,
@@ -241,9 +254,9 @@ fn test_1000_char_script_benchmark_under_gate() {
 fn test_wave3_tier2_longtail_inline_ruby_speaker_and_counter_euphony() {
     let mut analyzer = load_real_analyzer();
     let tier2_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../artifacts/s0-2_wasm/tier2_sudachi_longtail.bin");
+        .join("../../web/pkg/tier2_sudachi_longtail.bin");
     let tier2_bytes = fs::read(&tier2_path)
-        .expect("artifacts/s0-2_wasm/tier2_sudachi_longtail.bin が見つかりません");
+        .expect("web/pkg/tier2_sudachi_longtail.bin が見つかりません");
     let total_tokens = analyzer
         .load_tier2(&tier2_bytes)
         .expect("Tier 2 長尾辞書のロードに失敗");
